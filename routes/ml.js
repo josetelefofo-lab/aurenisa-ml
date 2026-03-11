@@ -914,17 +914,26 @@ router.post('/sync/skus-faltantes', async (req, res) => {
       try {
         // Obtener datos completos del item (incluyendo variantes)
         const item = await ml.mlGet(
-          `/items/${mlItemId}?attributes=id,seller_sku,seller_custom_field,variations,available_quantity,title`
+          `/items/${mlItemId}?attributes=id,seller_sku,seller_custom_field,variations,available_quantity,title,attributes`
         );
 
         const variations = item.variations || [];
 
         // Intentar obtener SKU del item
         let skuEncontrado = item.seller_sku || item.seller_custom_field || null;
+        
+        // Fallback: buscar SELLER_SKU en el array de attributes del item
+        if (!skuEncontrado && Array.isArray(item.attributes)) {
+          const skuAttr = item.attributes.find(a => a.id === 'SELLER_SKU');
+          if (skuAttr && skuAttr.value_name) {
+            skuEncontrado = skuAttr.value_name;
+            console.log(`  SKU encontrado en attributes: ${skuAttr.value_name}`);
+          }
+        }
         // Fix3: catalogo MLC (sin SKU) -> buscar via attributes API
         if (!skuEncontrado) {
           try {
-            const _attrs = await ml.mlGet(`/items/${mlItemId}/attributes`);
+            const _attrs = await ml.mlGet(`/items/${mlItemId}`).then(r => r.attributes || []);
             if (Array.isArray(_attrs)) {
               const _skuAttr = _attrs.find(a => a.id === 'SELLER_SKU');
               if (_skuAttr && _skuAttr.values && _skuAttr.values[0]) {
@@ -1071,6 +1080,7 @@ router.post('/sync/publicaciones', async (req, res) => {
     // ── Paso 2: procesar cada publicación ─────────────────────────────────
     // MEJORADO: maneja items con múltiples variantes (distintos SKUs por color/talla)
     for (const item of items) {
+          try {
       if (!item.title) {
         console.log('⚠️ Item sin título ignorado:', item.id);
         continue;
@@ -1152,7 +1162,15 @@ router.post('/sync/publicaciones', async (req, res) => {
       if (variantEntries.length === 0) {
         let seller_sku = item.seller_sku
                         || item.seller_custom_field
-                        || (variations.length === 1 ? variations[0].seller_custom_field : null)
+                        || (variations.length === 1 ? variations[0].seller_custom_field : null);
+        // Fallback: buscar SELLER_SKU en el array de attributes
+        if (!seller_sku && Array.isArray(item.attributes)) {
+          const _skuAttr = item.attributes.find(a => a.id === 'SELLER_SKU');
+          if (_skuAttr && _skuAttr.value_name) {
+            seller_sku = _skuAttr.value_name;
+          }
+        }
+        seller_sku = seller_sku
                         || null;
         variantEntries.push({
           sku: seller_sku,
@@ -1272,6 +1290,10 @@ router.post('/sync/publicaciones', async (req, res) => {
             updated_at = excluded.updated_at
         `, [item.id, ve.sku || null, item.title, ve.sku ? 0 : 1]);
       }
+          } catch (itemErr) {
+            console.error(`Error procesando item ${item.id}:`, itemErr.message);
+            continue;
+          }
     }
 
     // ── Paso 3: auto-vincular variantes huérfanas por similitud de título ──
@@ -1462,7 +1484,7 @@ router.post('/resync-sin-sku', async (req, res) => {
     for (const row of sinSku) {
       try {
         const db = await getDB();
-        const attrs = await ml.mlGet(`/items/${row.ml_item_id}/attributes`);
+        const attrs = await ml.mlGet(`/items/${row.ml_item_id}`).then(r => r.attributes || []);
         if (Array.isArray(attrs)) {
           const skuAttr = attrs.find(a => a.id === 'SELLER_SKU');
           if (skuAttr && skuAttr.values && skuAttr.values[0]) {
