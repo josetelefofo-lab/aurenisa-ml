@@ -1149,12 +1149,18 @@ router.post('/sync/publicaciones', async (req, res) => {
             stock: totalStock, variation_id: null, attr_name: ''
           });
         } else {
-          // Variantes sin SKU → un solo producto sin SKU
-          const totalStock = [...skuGroups.values()].reduce((s, g) => s + g.stock, 0);
-          variantEntries.push({
-            sku: null, sku_base: null,
-            stock: totalStock, variation_id: null, attr_name: ''
-          });
+            // Variantes sin SKU - intentar fallback con SELLER_SKU del item
+            let _fallbackSku = item.seller_sku || item.seller_custom_field || null;
+            if (!_fallbackSku && Array.isArray(item.attributes)) {
+              const _attr = item.attributes.find(a => a.id === 'SELLER_SKU');
+              if (_attr && _attr.value_name) _fallbackSku = _attr.value_name;
+            }
+            const totalStock = [...skuGroups.values()].reduce((s, g) => s + g.stock, 0);
+
+            variantEntries.push({
+              sku: _fallbackSku || null, sku_base: _fallbackSku ? extraerSkuBase(_fallbackSku) : null,
+              stock: totalStock, variation_id: null, attr_name: ''
+            });
         }
       }
 
