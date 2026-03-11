@@ -58,87 +58,43 @@
   <hr class="divider">
 
   <!-- PASOS DE SINCRONIZACIÓN -->
-  <div class="card" style="border-color:#e8600a">
-    <h3>⚠️ 0. Corregir sku_base incorrecto (ejecutar PRIMERO)</h3>
-    <p>La migración anterior asignó <code>sku_base</code> a <strong>todos</strong> los productos, ocultando 107 incorrectamente. Este paso resetea y recalcula el sku_base correctamente sin perder datos.</p>
-    <button onclick="llamar('/api/ml/reset-sku-base', 'res0')" style="background:#c53030">🔧 Corregir sku_base</button>
-    <div class="resultado" id="res0"></div>
-  </div>
-
   <div class="card">
-    <h3>1. Limpiar SKUs incorrectos (MLC como SKU)</h3>
-    <p>Mueve los MLC IDs que quedaron en el campo SKU al campo ml_item_id correcto.</p>
-    <button onclick="llamar('/api/ml/limpiar-skus-mlc', 'res1')">Ejecutar limpieza</button>
+    <h3>1. Sincronizar publicaciones desde ML (PRINCIPAL)</h3>
+    <p>Re-trae todas tus publicaciones desde ML actualizando SKU, sku_base, comisiones e imágenes. <strong>Crea productos individuales para cada variante con SKU distinto. También vincula variantes huérfanas automáticamente.</strong></p>
+    <button onclick="llamar('/api/ml/sync/publicaciones', 'res1')">Sincronizar publicaciones</button>
     <div class="resultado" id="res1"></div>
   </div>
 
   <div class="card">
-    <h3>2. Sincronizar publicaciones desde ML (PRINCIPAL)</h3>
-    <p>Re-trae todas tus publicaciones desde ML actualizando SKU, sku_base, comisiones e imágenes. <strong>Crea productos individuales para cada variante con SKU distinto. También vincula variantes huérfanas automáticamente.</strong></p>
-    <button onclick="llamar('/api/ml/sync/publicaciones', 'res2')">Sincronizar publicaciones</button>
-    <div class="resultado" id="res2"></div>
-  </div>
-
-  <div class="card">
-    <h3>3. Vincular productos por SKU</h3>
-    <p>Busca en ML cada producto usando su seller_sku y vincula el ml_item_id correspondiente.</p>
-    <button onclick="llamar('/api/ml/sync/por-sku', 'res3')">Vincular por SKU</button>
-    <div class="resultado" id="res3"></div>
-  </div>
-
-  <div class="card">
-    <h3>4. Recalcular comisiones</h3>
-    <p>Recalcula el % de comisión y cargo fijo de cada producto según su categoría en ML.</p>
-    <div class="nota-redundancia">⚡ Nota: El paso 2 ya calcula comisiones. Este botón solo es útil si quieres recalcular sin re-sincronizar todas las publicaciones.</div>
-    <button onclick="llamar('/api/ml/sync/comisiones', 'res4')">Actualizar comisiones</button>
-    <div class="resultado" id="res4"></div>
-  </div>
-
-  <div class="card">
-    <h3>5. Buscar SKUs faltantes en PRODUCTOS</h3>
-    <p>Para productos en tu inventario (<code>tabla productos</code>) que no tienen SKU pero sí tienen ml_item_id, consulta ML para obtener el seller_sku.</p>
-    <button onclick="llamar('/api/ml/sync/skus-faltantes', 'res5')">Buscar SKUs faltantes (productos)</button>
-    <div class="resultado" id="res5"></div>
-  </div>
-
-  <div class="card">
-    <h3>6. Vincular variantes huérfanas</h3>
-    <p>Busca productos sin SKU que son variantes de otro y los vincula por similitud de título.</p>
-    <div class="nota-redundancia">⚡ Nota: El paso 2 ya hace esto automáticamente. Este botón es útil para re-ejecutar la vinculación sin re-sincronizar todo.</div>
-    <button onclick="llamar('/api/ml/vincular-variantes', 'res6b')">Vincular variantes</button>
-    <div class="resultado" id="res6b"></div>
-  </div>
-
-  <div class="card">
-    <h3>7. Importar Excel de MercadoLibre</h3>
+    <h3>2. Importar Excel de MercadoLibre</h3>
     <p>Sube el Excel descargado desde ML (<em>SKUPublicaciones...</em>) para actualizar SKU y comisiones. <strong>Procesa filas de variante con VARIATION_ID.</strong></p>
     <input type="file" id="excelFileML" accept=".xlsx" style="color:#a0aec0; font-size:13px; margin-bottom:10px; display:block;">
     <button onclick="subirExcelML()">Importar Excel ML</button>
-    <div class="resultado" id="res7ml"></div>
+    <div class="resultado" id="res2ml"></div>
   </div>
 
   <div class="card">
-    <h3>8. Importar Excel de Inventario Aurenisa</h3>
+    <h3>3. Importar Excel de Inventario Aurenisa</h3>
     <p>Sube tu Excel de inventario propio (hoja <em>"Inventario"</em> con columnas SKU, Nombre, Categoría, Proveedor, Costo, Stock, etc.) para actualizar costos y datos internos.</p>
     <input type="file" id="excelFileAurenisa" accept=".xlsx" style="color:#a0aec0; font-size:13px; margin-bottom:10px; display:block;">
     <button onclick="subirExcelAurenisa()">Importar Excel Aurenisa</button>
-    <div class="resultado" id="res8aur"></div>
+    <div class="resultado" id="res3aur"></div>
   </div>
 
   <div class="card" style="border-color:#059669">
-    <h3>9. Sincronizar Stock hacia ML</h3>
+    <h3>4. Sincronizar Stock hacia ML</h3>
     <p>Envía el stock disponible de tu inventario a cada publicación de MercadoLibre. Calcula automáticamente la cantidad de packs (ej: si tienes 24 unidades y el pack es 2X, envía 12).</p>
     <button class="btn-green" onclick="syncStockML()">🔄 Sincronizar Stock a ML</button>
-    <div class="resultado" id="res9stock"></div>
+    <div class="resultado" id="res4stock"></div>
   </div>
 
   <div class="card">
-    <h3>10. Sincronizar Órdenes desde ML</h3>
+    <h3>5. Sincronizar Órdenes desde ML</h3>
     <p>Trae las órdenes de los últimos días desde MercadoLibre. Registra ventas, descuenta stock y guarda datos de compradores.</p>
     <label style="color:#8892a8; font-size:12px;">Días a consultar: <input type="number" id="diasOrdenes" value="7" min="1" max="90" style="background:#1a1d2e; color:#e8eaf2; border:1px solid #3a3f52; border-radius:4px; padding:3px 6px; width:50px; font-size:12px;"></label>
     <br><br>
     <button onclick="syncOrdenes()">Sincronizar órdenes</button>
-    <div class="resultado" id="res10ord"></div>
+    <div class="resultado" id="res5ord"></div>
   </div>
 
   <hr class="divider">
