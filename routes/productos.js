@@ -15,6 +15,7 @@ router.get('/', async (req, res) => {
         COALESCE(p.sku_base, p.sku) as sku_base_calc,
         (SELECT COUNT(*) FROM pack_componentes WHERE pack_sku = p.sku) as es_pack
       FROM productos p
+            WHERE p.activo = 1
       ORDER BY p.nombre
     `);
     res.json({ ok: true, data: rows });
