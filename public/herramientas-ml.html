@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Herramientas ML — Aurenisa</title>
+  <style>
+    body { font-family: sans-serif; background: #0a0b0d; color: #e8eaf2; padding: 30px; max-width: 800px; margin: 0 auto; }
+    h1 { color: #2dd4a0; }
+    .card { background: #10121a; border: 1px solid #252b3d; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+    h3 { margin: 0 0 6px; color: #a0aec0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
+    p { margin: 0 0 12px; color: #8892a8; font-size: 13px; }
+    button { background: #e8600a; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; }
+    button:hover { background: #ff7a2a; }
+    button:disabled { background: #444; cursor: not-allowed; }
+    .btn-info { background: #2563eb; }
+    .btn-info:hover { background: #3b82f6; }
+    .btn-green { background: #059669; }
+    .btn-green:hover { background: #10b981; }
+    .resultado { margin-top: 12px; background: #1a1d2e; border-radius: 6px; padding: 12px; font-size: 12px; font-family: monospace; white-space: pre-wrap; max-height: 400px; overflow-y: auto; display: none; }
+    .ok { border-left: 3px solid #2dd4a0; }
+    .error { border-left: 3px solid #f56565; }
+    .loading { color: #f6ad55; }
+    .divider { border: none; border-top: 1px solid #252b3d; margin: 24px 0; }
+    .resumen-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; }
+    .resumen-item { background: #1a1d2e; border-radius: 6px; padding: 10px; text-align: center; }
+    .resumen-item .num { font-size: 24px; font-weight: bold; color: #2dd4a0; }
+    .resumen-item .label { font-size: 11px; color: #8892a8; text-transform: uppercase; }
+    .nota-redundancia { background: #1a1a2e; border-left: 3px solid #f6ad55; padding: 6px 10px; margin: 6px 0 12px; font-size: 11px; color: #f6ad55; border-radius: 0 4px 4px 0; }
+    table.stock-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+    table.stock-table th { background: #252b3d; color: #a0aec0; padding: 6px 8px; text-align: left; }
+    table.stock-table td { padding: 5px 8px; border-bottom: 1px solid #252b3d; }
+    table.stock-table tr:hover { background: #1a1d2e; }
+    /* Vinculación */
+    .vinc-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:10px; }
+    .vinc-table th { background:#252b3d; color:#a0aec0; padding:6px 8px; text-align:left; }
+    .vinc-table td { padding:5px 8px; border-bottom:1px solid #252b3d; }
+    .vinc-table tr:hover { background:#1a1d2e; }
+    .vinc-table input[type=text] { background:#1a1d2e; color:#e8eaf2; border:1px solid #3a3f52; border-radius:4px; padding:3px 6px; width:90px; font-size:11px; }
+    .vinc-table .badge { display:inline-block; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; }
+    .badge-ok { background:#065f46; color:#6ee7b7; }
+    .badge-warn { background:"78350f; color:#fbbf24; }
+    .badge-pack { background:#1e3a5f; color:#7dd3fc; }
+  </style>
+</head>
+<body>
+  <h1>🛠 Herramientas ML — Aurenisa</h1>
+  <p style="color:#8892a8; margin-bottom:24px;">Herramientas de sincronización y diagnóstico para MercadoLibre</p>
+
+  <!-- DIAGNÓSTICO -->
+  <div class="card">
+    <h3>🔍 Diagnóstico de Productos</h3>
+    <p>Muestra TODOS los productos (incluyendo variantes ocultas y productos sin SKU) para verificar el estado de la base de datos.</p>
+    <button class="btn-info" onclick="diagnostico()">Ver diagnóstico</button>
+    <div id="resumen-diag"></div>
+    <div class="resultado" id="resDiag"></div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- PASOS DE SINCRONIZACIÓN -->
+  <div class="card" style="border-color:#e8600a">
+    <h3>⚠️ 0. Corregir sku_base incorrecto (ejecutar PRIMERO)</h3>
+    <p>La migración anterior asignó <code>sku_base</code> a <strong>todos</strong> los productos, ocultando 107 incorrectamente. Este paso resetea y recalcula el sku_base correctamente sin perder datos.</p>
+    <button onclick="llamar('/api/ml/reset-sku-base', 'res0')" style="background:#c53030">🔧 Corregir sku_base</button>
+    <div class="resultado" id="res0"></div>
+  </div>
+
+  <div class="card">
+    <h3>1. Limpiar SKUs incorrectos (MLC como SKU)</h3>
+    <p>Mueve los MLC IDs que quedaron en el campo SKU al campo ml_item_id correcto.</p>
+    <button onclick="llamar('/api/ml/limpiar-skus-mlc', 'res1')">Ejecutar limpieza</button>
+    <div class="resultado" id="res1"></div>
+  </div>
+
+  <div class="card">
+    <h3>2. Sincronizar publicaciones desde ML (PRINCIPAL)</h3>
+    <p>Re-trae todas tus publicaciones desde ML actualizando SKU, sku_base, comisiones e imágenes. <strong>Crea productos individuales para cada variante con SKU distinto. También vincula variantes huérfanas automáticamente.</strong></p>
+    <button onclick="llamar('/api/ml/sync/publicaciones', 'res2')">Sincronizar publicaciones</button>
+    <div class="resultado" id="res2"></div>
+  </div>
+
+  <div class="card">
+    <h3>3. Vincular productos por SKU</h3>
+    <p>Busca en ML cada producto usando su seller_sku y vincula el ml_item_id correspondiente.</p>
+    <button onclick="llamar('/api/ml/sync/por-sku', 'res3')">Vincular por SKU</button>
+    <div class="resultado" id="res3"></div>
+  </div>
+
+  <div class="card">
+    <h3>4. Recalcular comisiones</h3>
+    <p>Recalcula el % de comisión y cargo fijo de cada producto según su categoría en ML.</p>
+    <div class="nota-redundancia">⚡ Nota: El paso 2 ya calcula comisiones. Este botón solo es útil si quieres recalcular sin re-sincronizar todas las publicaciones.</div>
+    <button onclick="llamar('/api/ml/sync/comisiones', 'res4')">Actualizar comisiones</button>
+    <div class="resultado" id="res4"></div>
+  </div>
+
+  <div class="card">
+    <h3>5. Buscar SKUs faltantes en PRODUCTOS</h3>
+    <p>Para productos en tu inventario (<code>tabla productos</code>) que no tienen SKU pero sí tienen ml_item_id, consulta ML para obtener el seller_sku.</p>
+    <button onclick="llamar('/api/ml/sync/skus-faltantes', 'res5')">Buscar SKUs faltantes (productos)</button>
+    <div class="resultado" id="res5"></div>
+  </div>
+
+  <div class="card">
+    <h3>6. Vincular variantes huérfanas</h3>
+    <p>Busca productos sin SKU que son variantes de otro y los vincula por similitud de título.</p>
+    <div class="nota-redundancia">⚡ Nota: El paso 2 ya hace esto automáticamente. Este botón es útil para re-ejecutar la vinculación sin re-sincronizar todo.</div>
+    <button onclick="llamar('/api/ml/vincular-variantes', 'res6b')">Vincular variantes</button>
+    <div class="resultado" id="res6b"></div>
+  </div>
+
+  <div class="card">
+    <h3>7. Importar Excel de MercadoLibre</h3>
+    <p>Sube el Excel descargado desde ML (<em>SKUPublicaciones...</em>) para actualizar SKU y comisiones. <strong>Procesa filas de variante con VARIATION_ID.</strong></p>
+    <input type="file" id="excelFileML" accept=".xlsx" style="color:#a0aec0; font-size:13px; margin-bottom:10px; display:block;">
+    <button onclick="subirExcelML()">Importar Excel ML</button>
+    <div class="resultado" id="res7ml"></div>
+  </div>
+
+  <div class="card">
+    <h3>8. Importar Excel de Inventario Aurenisa</h3>
+    <p>Sube tu Excel de inventario propio (hoja <em>"Inventario"</em> con columnas SKU, Nombre, Categoría, Proveedor, Costo, Stock, etc.) para actualizar costos y datos internos.</p>
+    <input type="file" id="excelFileAurenisa" accept=".xlsx" style="color:#a0aec0; font-size:13px; margin-bottom:10px; display:block;">
+    <button onclick="subirExcelAurenisa()">Importar Excel Aurenisa</button>
+    <div class="resultado" id="res8aur"></div>
+  </div>
+
+  <div class="card" style="border-color:#059669">
+    <h3>9. Sincronizar Stock hacia ML</h3>
+    <p>Envía el stock disponible de tu inventario a cada publicación de MercadoLibre. Calcula automáticamente la cantidad de packs (ej: si tienes 24 unidades y el pack es 2X, envía 12).</p>
+    <button class="btn-green" onclick="syncStockML()">🔄 Sincronizar Stock a ML</button>
+    <div class="resultado" id="res9stock"></div>
+  </div>
+
+  <div class="card">
+    <h3>10. Sincronizar Órdenes desde ML</h3>
+    <p>Trae las órdenes de los últimos días desde MercadoLibre. Registra ventas, descuenta stock y guarda datos de compradores.</p>
+    <label style="color:#8892a8; font-size:12px;">Días a consultar: <input type="number" id="diasOrdenes" value="7" min="1" max="90" style="background:#1a1d2e; color:#e8eaf2; border:1px solid #3a3f52; border-radius:4px; padding:3px 6px; width:50px; font-size:12px;"></label>
+    <br><br>
+    <button onclick="syncOrdenes()">Sincronizar órdenes</button>
+    <div class="resultado" id="res10ord"></div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- SECCIÓN VINCULACIÓN MANUAL -->
+  <div class="card" style="border-color:#2563eb">
+    <h3>🔗 Vinculación Manual de Publicaciones</h3>
+    <p>Tabla de todas las publicaciones ML. Permite vincular manualmente una publicación a un SKU de tu inventario, y gestionar componentes de packs.</p>
+    <button class="btn-info" onclick="cargarPublicaciones()">Cargar / Actualizar</button>
+    <button onclick="resyncSinSku()" style="margin-left:8px; background:#7c3aed;">Re-sincronizar SKUs faltantes (publicaciones ML)</button>
+    <div class="resultado" id="resVinc" style="display:none;"></div>
+    <div id="tablaVinculacion" style="margin-top:12px; max-height:500px; overflow-y:auto;"></div>
+  </div>
+
+<script>
+  // ── Función genérica para botones POST simples ──
+  async function llamar(endpoint, divId) {
+    const div = document.getElementById(divId);
+    const btn = div.previousElementSibling.tagName === 'BUTTON' ? div.previousElementSibling : div.parentElement.querySelector('button');
+    div.style.display = 'block';
+    div.className = 'resultado loading';
+    div.textContent = '⏳ Ejecutando... (puede tardar unos minutos)';
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await res.json();
+      div.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+      div.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      div.className = 'resultado error';
+      div.textContent = '❌ Error: ' + e.message;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // ── Diagnóstico ──
+  async function diagnostico() {
+    const div = document.getElementById('resDiag');
+    const resumenDiv = document.getElementById('resumen-diag');
+    div.style.display = 'block';
+    div.className = 'resultado loading';
+    div.textContent = '⏳ Cargando diagnóstico...';
+
+    try {
+      const res = await fetch('/api/productos/diagnostico');
+      const data = await res.json();
+      if (data.ok && data.resumen) {
+        const r = data.resumen;
+        resumenDiv.innerHTML = `
+          <div class="resumen-box">
+            <div class="resumen-item"><div class="num">${r.total}</div><div class="label">Total</div></div>
+            <div class="resumen-item"><div class="num">${r.visibles}</div><div class="label">Visibles</div></div>
+            <div class="resumen-item"><div class="num">${r.ocultos}</div><div class="label">Ocultos (variantes)</div></div>
+            <div class="resumen-item"><div class="num">${r.sin_sku_standalone}</div><div class="label">Sin SKU (solos)</div></div>
+            <div class="resumen-item"><div class="num">${r.variantes}</div><div class="label">Con variante " - "</div></div>
+          </div>
+        `;
+      }
+      div.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+      div.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      div.className = 'resultado error';
+      div.textContent = '❌ Error: ' + e.message;
+    }
+  }
+
+  // ── Importar Excel ML ──
+  async function subirExcelML() {
+    const fileInput = document.getElementById('excelFileML');
+    const div = document.getElementById('res7ml');
+    if (!fileInput.files[0]) {
+      div.style.display = 'block';
+      div.className = 'resultado error';
+      div.textContent = '❌ Selecciona un archivo Excel primero';
+      return;
+    }
+    div.style.display = 'block';
+    div.className = 'resultado loading';
+    div.textContent = '⏳ Subiendo e importando... (puede tardar)';
+    try {
+      const formData = new FormData();
+      formData.append('excel', fileInput.files[0]);
+      const res = await fetch('/api/productos/importar-excel-ml', { method: 'POST', body: formData });
+      const data = await res.json();
+      div.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+      div.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      div.className = 'resultado error';
+      div.textContent = '❌ Error: ' + e.message;
+    }
+  }
+
+  // ── Importar Excel Aurenisa (inventario propio) ──
+  async function subirExcelAurenisa() {
+    const fileInput = document.getElementById('excelFileAurenisa');
+    const div = document.getElementById('res8aur');
+    if (!fileInput.files[0]) {
+      div.style.display = 'block';
+      div.className = 'resultado error';
+      div.textContent = '❌ Selecciona un archivo Excel primero';
+      return;
+    }
+    div.style.display = 'block';
+    div.className = 'resultado loading';
+    div.textContent = '⏳ Subiendo e importando inventario...';
+    try {
+      const formData = new FormData();
+      formData.append('excel', fileInput.files[0]);
+      const res = await fetch('/api/productos/importar-excel', { method: 'POST', body: formData });
+      const data = await res.json();
+      div.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+      div.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      div.className = 'resultado error';
+      div.textContent = '❌ Error: ' + e.message;
+    }
+  }
+
+  // ── Sincronizar Stock a ML ──
+  async function syncStockML() {
+    const div = document.getElementById('res9stock');
+    div.style.display = 'block';
+    div.className = 'resultado loading';
+    div.textContent = '⏳ Sincronizando stock con MercadoLibre...';
+    try {
+      const res = await fetch('/api/ml/sync-stock-ml', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await res.json();
+      if (data.ok && data.detalle) {
+        let html = `<div style="margin-bottom:8px; color:#2dd4a0; font-weight:bold;">✅ ${data.sincronizadas} de ${data.total_publicaciones} sincronizadas | ${data.errores} errores</div>`;
+        html += '<table class="stock-table"><thead><tr><th>ML Item</th><th>SKU</th><th>Pack</th><th>Stock Enviado</th></tr></thead><tbody>';
+        for (const r of data.detalle) {
+          html += `<tr><td>${r.ml_item_id}</td><td>${r.sku}</td><td>${r.es_pack ? r.cantidad_pack+'X' : '-'}</td><td style="color:#2dd4a0; font-weight:bold;">${r.stock_enviado}</td></tr>`;
+        }
+        html += '</tbody></table>';
+        if (data.errores_detalle && data.errores_detalle.length) {
+          html += '<div style="margin-top:10px; color:#f56565; font-weight:bold;">Errores:</div>';
+          for (const e of data.errores_detalle) {
+            html += `<div style="color:#f56565; font-size:11px;">❌ ${e.ml_item_id} (${e.sku}): ${e.error}</div>`;
+          }
+        }
+        div.className = 'resultado ok';
+        div.innerHTML = html;
+      } else {
+        div.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+        div.textContent = JSON.stringify(data, null, 2);
+      }
+    } catch (e) {
+      div.className = 'resultado error';
+      div.textContent = '❌ Error: ' + e.message;
+    }
+  }
+
+  // ── Sincronizar Órdenes ──
+  async function syncOrdenes() {
+    const div = document.getElementById('res10ord');
+    const dias = document.getElementById('diasOrdenes').value || 7;
+    div.style.display = 'block';
+    div.className = 'resultado loading';
+    div.textContent = '⏳ Trayendo órdenes de ML...';
+    try {
+      const res = await fetch('/api/ml/sync/ordenes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dias: parseInt(dias) })
+      });
+      const data = await res.json();
+      div.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+      div.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      div.className = 'resultado error';
+      div.textContent = '❌ Error: ' + e.message;
+    }
+  }
+
+  // ── Vinculación: Cargar publicaciones ──
+  async function cargarPublicaciones() {
+    const div = document.getElementById('tablaVinculacion');
+    const resDiv = document.getElementById('resVinc');
+    div.innerHTML = '<p style="color:#f6ad55;">⏳ Cargando publicaciones...</p>';
+    try {
+      const res = await fetch('/api/ml/publicaciones-lista');
+      const data = await res.json();
+      if (!data.ok) { div.innerHTML = `<p style="color:#f56565;">Error: ${data.error}</p>`; return; }
+      const pubs = data.items || data.data || [];
+      let html = `<table class="vinc-table"><thead><tr><th>ML Item</th><th>Título</th><th>SKU Actual</th><th>Vincular SKU</th><th>Acción</th></tr></thead><tbody>`;
+      for (const p of pubs) {
+        const badge = p.sku ? '<span class="badge badge-ok">OK</span>' : '<span class="badge badge-warn">SIN SKU</span>';
+        const esPack = p.es_pack ? ' <span class="badge badge-pack">PACK</span>' : '';
+        html += `<tr>
+          <td><a href="https://www.mercadolibre.cl/p/${p.ml_item_id}" target="_blank" style="color:#60a5fa;">${p.ml_item_id}</a></td>
+          <td style="max-width:250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${(p.titulo||'').substring(0,45)}${esPack}</td>
+          <td>${badge} ${p.sku || ''}</td>
+          <td><input type="text" id="sku_${p.ml_item_id}" value="${p.sku||''}" placeholder="SKU..."></td>
+          <td><button onclick="guardarVinculo('${p.ml_item_id}')" style="padding:4px 10px; font-size:11px;">Guardar</button></td>
+        </tr>`;
+      }
+      html += '</tbody></table>';
+      html += `<p style="color:#8892a8; font-size:11px; margin-top:8px;">Total: ${pubs.length} publicaciones</p>`;
+      div.innerHTML = html;
+    } catch (e) {
+      div.innerHTML = `<p style="color:#f56565;">❌ Error: ${e.message}</p>`;
+    }
+  }
+
+  // ── Vinculación: Guardar vínculo ──
+  async function guardarVinculo(mlItemId) {
+    const skuInput = document.getElementById('sku_' + mlItemId);
+    const sku = skuInput ? skuInput.value.trim() : '';
+    if (!sku) { alert('Ingresa un SKU'); return; }
+    const resDiv = document.getElementById('resVinc');
+    try {
+      const res = await fetch('/api/ml/vincular-publicacion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ml_item_id: mlItemId, sku })
+      });
+      const data = await res.json();
+      resDiv.style.display = 'block';
+      resDiv.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+      resDiv.textContent = data.ok ? `✅ ${mlItemId} vinculado a SKU "${sku}"` : `❌ ${data.error}`;
+      setTimeout(() => { resDiv.style.display = 'none'; }, 3000);
+    } catch (e) {
+      resDiv.style.display = 'block';
+      resDiv.className = 'resultado error';
+      resDiv.textContent = '❌ Error: ' + e.message;
+    }
+  }
+
+  // ── Vinculación: Re-sync publicaciones sin SKU vía ML API ──
+  async function resyncSinSku() {
+    const div = document.getElementById('resVinc');
+    div.style.display = 'block';
+    div.className = 'resultado loading';
+    div.textContent = '⏳ Consultando ML API para SKUs faltantes en publicaciones...';
+    try {
+      const res = await fetch('/api/ml/resync-sin-sku', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await res.json();
+      div.className = 'resultado ' + (data.ok ? 'ok' : 'error');
+      div.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      div.className = 'resultado error';
+      div.textContent = '❌ Error: ' + e.message;
+    }
+  }
+</script>
+</body>
+</html>

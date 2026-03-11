@@ -1,0 +1,8 @@
+.env
+node_modules/
+db/*.db
+*.log
+*.bak
+db/*.db-shm
+db/*.db-wal
+*.bak2

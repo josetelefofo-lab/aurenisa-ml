@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AltoKeepo — Gestión MercadoLibre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════
+   TOKENS & RESET
+═══════════════════════════════════════════════ */
+:root {
+  --bg: #0a0b0d;
+  --bg2: #10121a;
+  --bg3: #171b26;
+  --bg4: #1e2333;
+  --border: #252b3d;
+  --border2: #2e3650;
+  --text: #e8eaf2;
+  --text2: #8892a8;
+  --text3: #55607a;
+  --accent: #f5a623;
+  --accent2: #e09416;
+  --green: #2dd4a0;
+  --red: #f05d5d;
+  --blue: #4d9cf8;
+  --purple: #9b72f5;
+  --yellow: #ffd166;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+  --radius: 10px;
+  --mono: 'DM Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: var(--sans); background: var(--bg); color: var(--text); font-size: 14px; }
+button { cursor: pointer; font-family: var(--sans); }
+input, select, textarea { font-family: var(--mono); }
+
+/* ═══════════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════════ */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* SIDEBAR */
+#sidebar {
+  width: 220px; min-width: 220px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  padding: 0;
+  z-index: 10;
+}
+.sidebar-brand {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-brand .logo {
+  font-size: 18px; font-weight: 800; letter-spacing: -0.5px;
+  color: var(--text);
+}
+.sidebar-brand .logo span { color: var(--accent); }
+.sidebar-brand .sub { font-size: 10px; color: var(--text3); font-family: var(--mono); margin-top: 2px; text-transform: uppercase; letter-spacing: 1px; }
+
+.sidebar-nav { flex: 1; padding: 12px 0; overflow-y: auto; }
+.nav-section { padding: 8px 16px 4px; font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 1.5px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 20px;
+  color: var(--text2); font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all .15s; border: none; background: none; width: 100%; text-align: left;
+  position: relative;
+}
+.nav-item:hover { color: var(--text); background: var(--bg3); }
+.nav-item.active { color: var(--accent); background: linear-gradient(90deg, rgba(245,166,35,.08) 0%, transparent 100%); }
+.nav-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+.sidebar-footer { padding: 14px 20px; border-top: 1px solid var(--border); }
+.sidebar-footer .version { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+
+/* MAIN */
+#main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+.topbar {
+  height: 56px; min-height: 56px;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 24px; gap: 16px;
+}
+.topbar-title { font-size: 16px; font-weight: 700; flex: 1; }
+.topbar-badge {
+  background: var(--bg3); border: 1px solid var(--border);
+  padding: 4px 12px; border-radius: 20px; font-size: 11px; color: var(--text2); font-family: var(--mono);
+}
+
+#content { flex: 1; overflow-y: auto; padding: 24px; }
+
+/* ═══════════════════════════════════════════════
+   COMPONENTES BASE
+═══════════════════════════════════════════════ */
+.page { display: none; }
+.page.active { display: block; animation: fadeIn .2s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Tarjetas KPI */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+.kpi {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 18px 20px; position: relative; overflow: hidden;
+  transition: border-color .15s;
+}
+.kpi:hover { border-color: var(--border2); }
+.kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+.kpi.green::before { background: var(--green); }
+.kpi.accent::before { background: var(--accent); }
+.kpi.red::before { background: var(--red); }
+.kpi.blue::before { background: var(--blue); }
+.kpi.purple::before { background: var(--purple); }
+.kpi-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.kpi-value { font-size: 24px; font-weight: 800; font-family: var(--mono); letter-spacing: -1px; }
+.kpi-value.green { color: var(--green); }
+.kpi-value.accent { color: var(--accent); }
+.kpi-value.red { color: var(--red); }
+.kpi-value.blue { color: var(--blue); }
+.kpi-sub { font-size: 11px; color: var(--text3); margin-top: 4px; font-family: var(--mono); }
+
+/* Tablas */
+.card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; margin-bottom: 20px;
+}
+.card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  font-weight: 700; font-size: 13px;
+}
+.card-body { padding: 20px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--bg3); }
+.num { font-family: var(--mono); text-align: right; }
+.mono { font-family: var(--mono); }
+
+/* Badges */
+.badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.badge-green { background: rgba(45,212,160,.12); color: var(--green); }
+.badge-red { background: rgba(240,93,93,.12); color: var(--red); }
+.badge-yellow { background: rgba(255,209,102,.12); color: var(--yellow); }
+.badge-blue { background: rgba(77,156,248,.12); color: var(--blue); }
+.badge-accent { background: rgba(245,166,35,.12); color: var(--accent); }
+.badge-gray { background: var(--bg3); color: var(--text2); }
+
+/* Botones */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; border: none; transition: all .15s; }
+.btn-primary { background: var(--accent); color: #0a0b0d; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--border2); color: var(--text); }
+.btn-danger { background: rgba(240,93,93,.15); color: var(--red); border: 1px solid rgba(240,93,93,.2); }
+.btn-danger:hover { background: rgba(240,93,93,.25); }
+.btn-sm { padding: 5px 10px; font-size: 11px; }
+.btn-icon { padding: 6px 8px; }
+
+/* Formularios */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; font-family: var(--sans); font-weight: 600; }
+.form-control {
+  background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+  padding: 8px 12px; border-radius: 6px; font-size: 13px; transition: border-color .15s; width: 100%;
+}
+.form-control:focus { outline: none; border-color: var(--accent); }
+.form-control::placeholder { color: var(--text3); }
+select.form-control { cursor: pointer; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 1000;
+  display: none; align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--bg2); border: 1px solid var(--border2); border-radius: 12px;
+  width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto;
+  box-shadow: var(--shadow);
+  animation: modalIn .2s ease;
+}
+@keyframes modalIn { from { opacity:0; transform: scale(.96); } to { opacity:1; transform: scale(1); } }
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--border); }
+.modal-title { font-size: 16px; font-weight: 700; }
+.modal-body { padding: 24px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--border); }
+
+/* Toast */
+#toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 2000; display: flex; flex-direction: column; gap: 10px; }
+.toast { background: var(--bg3); border: 1px solid var(--border2); padding: 12px 18px; border-radius: 8px; font-size: 13px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow); animation: toastIn .2s ease; min-width: 260px; }
+@keyframes toastIn { from { opacity:0; transform: translateX(20px); } to { opacity:1; transform: translateX(0); } }
+.toast.success { border-left: 3px solid var(--green); }
+.toast.error { border-left: 3px solid var(--red); }
+.toast.info { border-left: 3px solid var(--blue); }
+
+/* Toolbar */
+.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+.search-box { position: relative; }
+.search-box input { padding-left: 32px; width: 220px; }
+.search-box::before { content: '🔍'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; }
+
+/* Separador sección */
+.section-title { font-size: 12px; color: var(--text3); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 14px; font-weight: 600; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+/* Calculadora */
+.calc-result { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); padding: 20px; }
+.calc-line { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.calc-line:last-child { border-bottom: none; }
+.calc-line.total { font-weight: 700; font-size: 15px; padding-top: 12px; }
+.calc-value { font-family: var(--mono); color: var(--text); }
+.calc-value.green { color: var(--green); }
+.calc-value.red { color: var(--red); }
+.calc-value.accent { color: var(--accent); }
+
+/* Mini chart bar */
+.bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 60px; }
+.bar { flex: 1; background: var(--accent); opacity: .6; border-radius: 3px 3px 0 0; min-height: 4px; transition: opacity .15s; }
+.bar:hover { opacity: 1; }
+.bar.green { background: var(--green); }
+
+/* Scroll */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* Responsive tabla */
+.table-wrapper { overflow-x: auto; }
+
+/* Semáforo stock */
+.stock-ok { color: var(--green); }
+.stock-low { color: var(--yellow); }
+.stock-empty { color: var(--red); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══════════════════ SIDEBAR ══════════════════ -->
+  <aside id="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo">Alto<span>Keepo</span></div>
+      <div class="sub">MercadoLibre Chile</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Principal</div>
+      <button class="nav-item active" onclick="goTo('dashboard')">
+        <span class="nav-icon">📊</span> Dashboard
+      </button>
+      <div class="nav-section">Gestión</div>
+      <button class="nav-item" onclick="goTo('inventario')">
+        <span class="nav-icon">📦</span> Inventario
+      </button>
+      <button class="nav-item" onclick="goTo('ventas')">
+        <span class="nav-icon">💰</span> Ventas
+      </button>
+      <button class="nav-item" onclick="goTo('movimientos')">
+        <span class="nav-icon">🔄</span> Movimientos
+      </button>
+      <button class="nav-item" onclick="goTo('gastos')">
+        <span class="nav-icon">💸</span> Gastos Operac.
+      </button>
+      <div class="nav-section">Análisis</div>
+      <button class="nav-item" onclick="goTo('iva')">
+        <span class="nav-icon">🧾</span> Control IVA/SII
+      </button>
+      <button class="nav-item" onclick="goTo('proyeccion')">
+        <span class="nav-icon">📈</span> Proyección Compras
+      </button>
+      <button class="nav-item" onclick="goTo('calculadora')">
+        <span class="nav-icon">🧮</span> Calculadora
+      </button>
+      <div class="nav-section">Sistema</div>
+      <button class="nav-item" onclick="goTo('config')">
+        <span class="nav-icon">⚙️</span> Configuración
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="version">v1.0.0 · SQLite</div>
+    </div>
+  </aside>
+
+  <!-- ══════════════════ MAIN ══════════════════ -->
+  <div id="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <div class="topbar-badge" id="topbar-date"></div>
+    </div>
+    <div id="content">
+
+      <!-- ─────── DASHBOARD ─────── -->
+      <div id="page-dashboard" class="page active">
+        <div class="kpi-grid" id="kpi-dashboard">
+          <div class="kpi accent"><div class="kpi-label">Productos activos</div><div class="kpi-value accent" id="kd-productos">—</div></div>
+          <div class="kpi green"><div class="kpi-label">Valor en stock</div><div class="kpi-value green" id="kd-stock">—</div><div class="kpi-sub">costo proveedor</div></div>
+          <div class="kpi blue"><div class="kpi-label">Ventas del mes</div><div class="kpi-value blue" id="kd-ventas">—</div></div>
+          <div class="kpi accent"><div class="kpi-label">Ingresos del mes</div><div class="kpi-value accent" id="kd-ingresos">—</div></div>
+          <div class="kpi purple"><div class="kpi-label">Ganancia estimada</div><div class="kpi-value purple" id="kd-ganancia">—</div></div>
+          <div class="kpi red"><div class="kpi-label">Stock bajo</div><div class="kpi-value red" id="kd-stockbajo">—</div><div class="kpi-sub">productos</div></div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+          <div class="card">
+            <div class="card-header">📋 Últimas ventas</div>
+            <div class="table-wrapper">
+              <table>
+                <thead><tr><th>Fecha</th><th>Producto</th><th>Cant.</th><th class="num">Monto</th></tr></thead>
+                <tbody id="tb-ultventas"><tr><td colspan="4" style="text-align:center;color:var(--text3);padding:20px">Cargando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">📈 Ingresos últimos 6 meses</div>
+            <div class="card-body">
+              <div class="bar-chart" id="chart-meses"></div>
+              <div id="chart-labels" style="display:flex;gap:4px;margin-top:6px;"></div>
+            </div>
+            <div class="card-header" style="border-top:1px solid var(--border);margin-top:0px;">💰 Resumen del mes</div>
+            <div class="card-body" style="padding:14px 20px;">
+              <div class="calc-line"><span>Ingresos brutos</span><span class="calc-value" id="kd2-ingresos">—</span></div>
+              <div class="calc-line"><span>Comisiones ML</span><span class="calc-value red" id="kd2-comisiones">—</span></div>
+              <div class="calc-line"><span>IVA débito</span><span class="calc-value red" id="kd2-iva">—</span></div>
+              <div class="calc-line"><span>Gastos operac.</span><span class="calc-value red" id="kd2-gastos">—</span></div>
+              <div class="calc-line total"><span>Ganancia neta est.</span><span class="calc-value green" id="kd2-ganancia">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── INVENTARIO ─────── -->
+      <div id="page-inventario" class="page">
+        <div class="toolbar">
+          <button class="btn btn-primary" onclick="abrirModalProducto()">＋ Nuevo producto</button>
+          <div class="search-box">
+            <input class="form-control" type="text" placeholder="Buscar SKU o nombre..." oninput="filtrarInventario(this.value)" id="inv-search">
+          </div>
+          <select class="form-control" style="width:160px" onchange="filtrarInventario()" id="inv-cat">
+            <option value="">Todas las categorías</option>
+          </select>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span>Inventario de productos</span>
+            <span class="badge badge-gray" id="inv-count">0 productos</span>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU</th><th>Nombre</th><th>Categoría</th><th>Proveedor</th>
+                  <th class="num">Costo prov.</th><th class="num">Precio venta</th>
+                  <th class="num">Comisión</th><th class="num">Margen</th>
+                  <th class="num">Stock</th><th>Estado</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="tb-inventario">
+                <tr><td colspan="11" style="text-align:center;color:var(--text3);padding:20px">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── VENTAS ─────── -->
+      <div id="page-ventas" class="page">
+        <div class="toolbar">
+          <button class="btn btn-primary" onclick="abrirModalVenta()">＋ Registrar venta</button>
+          <select class="form-control" style="width:130px" id="v-mes" onchange="cargarVentas()">
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+          <input class="form-control" type="number" id="v-anio" value="2025" style="width:90px" onchange="cargarVentas()">
+        </div>
+        <div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr);">
+          <div class="kpi blue"><div class="kpi-label">N° ventas</div><div class="kpi-value blue" id="kv-num">—</div></div>
+          <div class="kpi accent"><div class="kpi-label">Ingresos</div><div class="kpi-value accent" id="kv-ing">—</div></div>
+          <div class="kpi red"><div class="kpi-label">Comisiones ML</div><div class="kpi-value red" id="kv-com">—</div></div>
+          <div class="kpi green"><div class="kpi-label">Ganancia neta</div><div class="kpi-value green" id="kv-gan">—</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header">Registro de ventas</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Fecha</th><th>SKU</th><th>Producto</th><th class="num">Cant.</th><th class="num">P. Unit.</th>
+                <th class="num">Subtotal</th><th class="num">Comisión</th><th class="num">IVA Déb.</th>
+                <th class="num">Cto. Prod.</th><th class="num">Ganancia</th><th class="num">Margen</th><th></th></tr>
+              </thead>
+              <tbody id="tb-ventas">
+                <tr><td colspan="12" style="text-align:center;color:var(--text3);padding:20px">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── MOVIMIENTOS ─────── -->
+      <div id="page-movimientos" class="page">
+        <div class="toolbar">
+          <button class="btn btn-primary" onclick="abrirModalMovimiento()">＋ Registrar movimiento</button>
+        </div>
+        <div class="card">
+          <div class="card-header">Movimientos de inventario</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Fecha</th><th>SKU</th><th>Producto</th><th>Tipo</th><th class="num">Cantidad</th><th>Notas</th><th></th></tr>
+              </thead>
+              <tbody id="tb-movimientos">
+                <tr><td colspan="7" style="text-align:center;color:var(--text3);padding:20px">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── GASTOS ─────── -->
+      <div id="page-gastos" class="page">
+        <div class="toolbar">
+          <select class="form-control" style="width:130px" id="g-mes">
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+          <input class="form-control" type="number" id="g-anio" value="2025" style="width:90px">
+          <button class="btn btn-ghost" onclick="cargarGastos()">🔄 Actualizar</button>
+          <button class="btn btn-primary" onclick="guardarGastoForm()">💾 Guardar cambios</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+          <div class="card">
+            <div class="card-header">💼 Gastos Fijos</div>
+            <div class="card-body" id="gastos-fijos-form"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">📦 Gastos Variables</div>
+            <div class="card-body" id="gastos-variables-form"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">📊 Resumen de gastos</div>
+          <div class="card-body">
+            <div class="calc-line total"><span>Total gastos fijos</span><span class="calc-value red" id="total-gastos-fijos">$0</span></div>
+            <div class="calc-line total"><span>Total gastos variables</span><span class="calc-value red" id="total-gastos-var">$0</span></div>
+            <div class="calc-line total"><span>TOTAL GASTOS DEL MES</span><span class="calc-value red" id="total-gastos">$0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── IVA ─────── -->
+      <div id="page-iva" class="page">
+        <div class="toolbar">
+          <input class="form-control" type="number" id="iva-anio" value="2025" style="width:100px">
+          <button class="btn btn-ghost" onclick="cargarIVA()">🔄 Actualizar</button>
+        </div>
+        <div class="card">
+          <div class="card-header">🧾 Control IVA — Declaración SII</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mes</th>
+                  <th class="num">Ventas brutas</th>
+                  <th class="num">IVA Débito (debes)</th>
+                  <th class="num">IVA Crédito (recuperas)</th>
+                  <th class="num">IVA a pagar SII</th>
+                  <th class="num">Ganancia real</th>
+                </tr>
+              </thead>
+              <tbody id="tb-iva">
+                <tr><td colspan="6" style="text-align:center;color:var(--text3);padding:20px">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── PROYECCIÓN ─────── -->
+      <div id="page-proyeccion" class="page">
+        <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);">
+          <div class="kpi red"><div class="kpi-label">Sin stock</div><div class="kpi-value red" id="pp-sinstk">—</div></div>
+          <div class="kpi yellow"><div class="kpi-label">Urgente</div><div class="kpi-value" style="color:var(--yellow)" id="pp-urgente">—</div></div>
+          <div class="kpi blue"><div class="kpi-label">Reponer pronto</div><div class="kpi-value blue" id="pp-reponer">—</div></div>
+          <div class="kpi green"><div class="kpi-label">OK</div><div class="kpi-value green" id="pp-ok">—</div></div>
+          <div class="kpi accent"><div class="kpi-label">Inversión total</div><div class="kpi-value accent" id="pp-inv">—</div></div>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-ghost" onclick="cargarProyeccion()">🔄 Recalcular</button>
+        </div>
+        <div class="card">
+          <div class="card-header">📈 Análisis de reposición</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU</th><th>Nombre</th><th>Proveedor</th>
+                  <th class="num">Stock</th><th class="num">Venta/día</th>
+                  <th class="num">Días restantes</th><th>Estado</th>
+                  <th class="num">Comprar (uds)</th><th class="num">Inversión</th>
+                </tr>
+              </thead>
+              <tbody id="tb-proyeccion">
+                <tr><td colspan="9" style="text-align:center;color:var(--text3);padding:20px">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── CALCULADORA ─────── -->
+      <div id="page-calculadora" class="page">
+        <div style="display:grid;grid-template-columns:380px 1fr;gap:24px;align-items:start;">
+          <div class="card">
+            <div class="card-header">🧮 Ingresa los datos</div>
+            <div class="card-body">
+              <div class="form-grid" style="grid-template-columns:1fr;">
+                <div class="form-group">
+                  <label>Costo proveedor (con IVA) $</label>
+                  <input class="form-control" type="number" id="c-costo" value="3900" oninput="calcular()">
+                </div>
+                <div class="form-group">
+                  <label>Precio de venta (con IVA) $</label>
+                  <input class="form-control" type="number" id="c-precio" value="7900" oninput="calcular()">
+                </div>
+                <div class="form-group">
+                  <label>% Comisión MercadoLibre</label>
+                  <select class="form-control" id="c-comision" onchange="calcular()">
+                    <option value="0.11">11% — Full</option>
+                    <option value="0.13">13% — Clásica (básica)</option>
+                    <option value="0.14" selected>14% — Clásica</option>
+                    <option value="0.15">15% — Premium</option>
+                    <option value="0.16">16% — Premium plus</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Costo fijo ML $</label>
+                  <select class="form-control" id="c-costofijo" onchange="calcular()">
+                    <option value="700" selected>$700 (hasta $9.990)</option>
+                    <option value="1000">$1.000 ($9.990–$19.990)</option>
+                    <option value="0">$0 (sobre $19.990)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Costo de envío $</label>
+                  <input class="form-control" type="number" id="c-envio" value="0" oninput="calcular()">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">💰 Desglose completo</div>
+            <div class="card-body">
+              <div class="calc-result">
+                <div class="calc-line"><span style="color:var(--text2)">Costo neto (sin IVA)</span><span class="calc-value" id="cr-costoNeto">—</span></div>
+                <div class="calc-line"><span style="color:var(--green)">IVA crédito (recuperas)</span><span class="calc-value green" id="cr-ivaCredito">—</span></div>
+                <div class="calc-line" style="margin-top:8px;"><span style="color:var(--text2)">Ingreso neto (sin IVA)</span><span class="calc-value" id="cr-ingresoNeto">—</span></div>
+                <div class="calc-line"><span style="color:var(--red)">IVA débito (pagas al SII)</span><span class="calc-value red" id="cr-ivaDebito">—</span></div>
+                <div class="calc-line"><span style="color:var(--red)">Comisión ML</span><span class="calc-value red" id="cr-comision">—</span></div>
+                <div class="calc-line"><span style="color:var(--red)">Costo fijo ML</span><span class="calc-value red" id="cr-costoFijo">—</span></div>
+                <div class="calc-line"><span style="color:var(--red)">Costo envío</span><span class="calc-value red" id="cr-envio">—</span></div>
+                <div class="calc-line"><span style="color:var(--red)">Costo neto producto</span><span class="calc-value red" id="cr-costoProducto">—</span></div>
+                <div class="calc-line total" style="margin-top:8px;border-top:1px solid var(--border2);padding-top:14px;">
+                  <span>🏆 GANANCIA NETA</span><span class="calc-value green" id="cr-ganancia" style="font-size:20px;">—</span>
+                </div>
+                <div class="calc-line total">
+                  <span>📊 MARGEN</span><span class="calc-value accent" id="cr-margen" style="font-size:18px;">—</span>
+                </div>
+              </div>
+              <div style="margin-top:16px;padding:14px;background:var(--bg3);border-radius:8px;">
+                <div style="font-size:11px;color:var(--text3);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">Precio sugerido para margen objetivo</div>
+                <div style="display:flex;gap:10px;align-items:center;">
+                  <input class="form-control" type="number" id="c-margenObj" value="30" style="width:80px" oninput="calcularPrecioSugerido()">
+                  <span style="color:var(--text2);">% de margen</span>
+                  <span style="font-family:var(--mono);font-size:18px;color:var(--accent);font-weight:700;" id="cr-precioSug">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─────── CONFIGURACIÓN ─────── -->
+      <div id="page-config" class="page">
+        <div style="max-width:600px;">
+          <div class="card">
+            <div class="card-header">⚙️ Configuración general</div>
+            <div class="card-body">
+              <div class="section-title">IMPUESTOS</div>
+              <div class="form-grid" style="grid-template-columns:1fr 1fr; margin-bottom:20px;">
+                <div class="form-group">
+                  <label>IVA Chile (%)</label>
+                  <input class="form-control" type="number" id="cfg-iva" step="0.01" value="0.19">
+                </div>
+              </div>
+              <div class="section-title">COSTOS FIJOS MERCADOLIBRE</div>
+              <div class="form-grid" style="margin-bottom:20px;">
+                <div class="form-group">
+                  <label>Hasta $9.990</label>
+                  <input class="form-control" type="number" id="cfg-ml1" value="700">
+                </div>
+                <div class="form-group">
+                  <label>$9.990 – $19.990</label>
+                  <input class="form-control" type="number" id="cfg-ml2" value="1000">
+                </div>
+                <div class="form-group">
+                  <label>Sobre $19.990</label>
+                  <input class="form-control" type="number" id="cfg-ml3" value="0">
+                </div>
+              </div>
+              <div class="section-title">PROYECCIÓN DE COMPRAS</div>
+              <div class="form-grid" style="margin-bottom:20px;">
+                <div class="form-group">
+                  <label>Días de stock objetivo</label>
+                  <input class="form-control" type="number" id="cfg-diasobj" value="60">
+                </div>
+                <div class="form-group">
+                  <label>Alerta cuando queden (días)</label>
+                  <input class="form-control" type="number" id="cfg-diasalerta" value="15">
+                </div>
+                <div class="form-group">
+                  <label>Período de análisis (días)</label>
+                  <input class="form-control" type="number" id="cfg-periodo" value="30">
+                </div>
+              </div>
+              <button class="btn btn-primary" onclick="guardarConfig()">💾 Guardar configuración</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MODALES ══════════════════ -->
+
+<!-- Modal Producto -->
+<div class="modal-overlay" id="modal-producto">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-prod-title">Nuevo producto</div>
+      <button class="btn btn-ghost btn-icon" onclick="cerrarModal('modal-producto')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="prod-id">
+      <div class="form-grid">
+        <div class="form-group"><label>SKU</label><input class="form-control" id="prod-sku" placeholder="MQ0381"></div>
+        <div class="form-group"><label>Nombre *</label><input class="form-control" id="prod-nombre" placeholder="Nombre del producto"></div>
+        <div class="form-group"><label>Categoría</label><input class="form-control" id="prod-categoria" placeholder="OFICINA, AUTOMOVIL..."></div>
+        <div class="form-group"><label>Proveedor</label><input class="form-control" id="prod-proveedor" placeholder="FELIZ GROUP"></div>
+        <div class="form-group"><label>Costo proveedor (con IVA) $</label><input class="form-control" type="number" id="prod-costo" placeholder="1400"></div>
+        <div class="form-group"><label>Precio de venta $</label><input class="form-control" type="number" id="prod-precio" placeholder="4294"></div>
+        <div class="form-group">
+          <label>Tipo publicación</label>
+          <select class="form-control" id="prod-tipopub">
+            <option>CLASICA</option><option>PREMIUM</option><option>FULL</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>% Comisión ML</label>
+          <select class="form-control" id="prod-comision">
+            <option value="0.11">11%</option><option value="0.13">13%</option>
+            <option value="0.14" selected>14%</option><option value="0.15">15%</option><option value="0.16">16%</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Costo fijo ML $</label>
+          <select class="form-control" id="prod-costofijo">
+            <option value="700" selected>$700 (hasta $9.990)</option>
+            <option value="1000">$1.000 ($9.990–$19.990)</option>
+            <option value="0">$0 (sobre $19.990)</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Stock inicial</label><input class="form-control" type="number" id="prod-stock" value="0"></div>
+        <div class="form-group"><label>Stock mínimo alerta</label><input class="form-control" type="number" id="prod-stockmin" value="5"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-producto')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarProducto()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Venta -->
+<div class="modal-overlay" id="modal-venta">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Registrar venta</div>
+      <button class="btn btn-ghost btn-icon" onclick="cerrarModal('modal-venta')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Fecha</label><input class="form-control" type="date" id="vta-fecha"></div>
+        <div class="form-group">
+          <label>SKU / Producto</label>
+          <select class="form-control" id="vta-sku" onchange="autoFillVenta()">
+            <option value="">Seleccionar...</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Cantidad</label><input class="form-control" type="number" id="vta-cant" value="1" min="1"></div>
+        <div class="form-group"><label>Precio unitario $</label><input class="form-control" type="number" id="vta-precio" placeholder="0"></div>
+        <div class="form-group">
+          <label>% Comisión ML</label>
+          <select class="form-control" id="vta-comision">
+            <option value="0.11">11%</option><option value="0.13">13%</option>
+            <option value="0.14" selected>14%</option><option value="0.15">15%</option><option value="0.16">16%</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Costo fijo ML $</label>
+          <select class="form-control" id="vta-costofijo">
+            <option value="700" selected>$700</option>
+            <option value="1000">$1.000</option>
+            <option value="0">$0</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Costo envío $</label><input class="form-control" type="number" id="vta-envio" value="0"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-venta')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarVenta()">💾 Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Movimiento -->
+<div class="modal-overlay" id="modal-movimiento">
+  <div class="modal" style="width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">Registrar movimiento</div>
+      <button class="btn btn-ghost btn-icon" onclick="cerrarModal('modal-movimiento')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid" style="grid-template-columns:1fr;">
+        <div class="form-group"><label>Fecha</label><input class="form-control" type="date" id="mov-fecha"></div>
+        <div class="form-group">
+          <label>Producto (SKU)</label>
+          <select class="form-control" id="mov-sku">
+            <option value="">Seleccionar...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tipo de movimiento</label>
+          <select class="form-control" id="mov-tipo">
+            <option value="Entrada">📥 Entrada — Compra de mercadería</option>
+            <option value="Salida">📤 Salida — Pérdidas / mermas</option>
+            <option value="Ajuste">🔧 Ajuste — Corrección de stock</option>
+            <option value="Devolución">↩️ Devolución — Cliente devuelve</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Cantidad</label><input class="form-control" type="number" id="mov-cant" value="1" min="1"></div>
+        <div class="form-group"><label>Notas (opcional)</label><input class="form-control" id="mov-notas" placeholder="Ej: Factura #123, proveedor X"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-movimiento')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarMovimiento()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// CONFIG & UTILS
+// ═══════════════════════════════════════════════
+const API = '';  // mismo origen
+let productosCache = [];
+
+const fmt = n => '$ ' + Math.round(n || 0).toLocaleString('es-CL');
+const fmtN = n => (n || 0).toLocaleString('es-CL');
+const pct = n => (((n || 0) * 100).toFixed(1)) + '%';
+const today = () => new Date().toISOString().split('T')[0];
+const mesNow = () => new Date().getMonth() + 1;
+const anioNow = () => new Date().getFullYear();
+
+function toast(msg, type = 'info') {
+  const tc = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  el.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${msg}</span>`;
+  tc.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, 3000);
+}
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(API + path, opts);
+  return r.json();
+}
+
+function abrirModal(id) { document.getElementById(id).classList.add('open'); }
+function cerrarModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// Cerrar modal al hacer clic fuera
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ═══════════════════════════════════════════════
+// NAVEGACIÓN
+// ═══════════════════════════════════════════════
+const pageNames = {
+  dashboard: 'Dashboard', inventario: 'Inventario', ventas: 'Ventas',
+  movimientos: 'Movimientos de stock', gastos: 'Gastos Operacionales',
+  iva: 'Control IVA / SII', proyeccion: 'Proyección de Compras',
+  calculadora: 'Calculadora de precios', config: 'Configuración'
+};
+
+function goTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelector(`.nav-item[onclick="goTo('${page}')"]`).classList.add('active');
+  document.getElementById('topbar-title').textContent = pageNames[page] || page;
+  loadPage(page);
+}
+
+function loadPage(page) {
+  if (page === 'dashboard') cargarDashboard();
+  else if (page === 'inventario') cargarInventario();
+  else if (page === 'ventas') cargarVentas();
+  else if (page === 'movimientos') cargarMovimientos();
+  else if (page === 'gastos') cargarGastos();
+  else if (page === 'iva') cargarIVA();
+  else if (page === 'proyeccion') cargarProyeccion();
+  else if (page === 'calculadora') calcular();
+  else if (page === 'config') cargarConfig();
+}
+
+// ═══════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════
+async function cargarDashboard() {
+  const r = await api('GET', '/api/dashboard');
+  if (!r.ok) return;
+  const d = r.data;
+
+  document.getElementById('kd-productos').textContent = d.inventario.total_productos;
+  document.getElementById('kd-stock').textContent = fmt(d.inventario.valor_stock);
+  document.getElementById('kd-ventas').textContent = d.ventas_mes.num_ventas;
+  document.getElementById('kd-ingresos').textContent = fmt(d.ventas_mes.ingresos);
+  document.getElementById('kd-ganancia').textContent = fmt(d.ventas_mes.ganancia_estimada);
+  document.getElementById('kd-stockbajo').textContent = d.inventario.stock_bajo;
+
+  document.getElementById('kd2-ingresos').textContent = fmt(d.ventas_mes.ingresos);
+  document.getElementById('kd2-comisiones').textContent = '- ' + fmt(d.ventas_mes.comisiones);
+  document.getElementById('kd2-iva').textContent = '- ' + fmt(d.ventas_mes.iva_debito);
+  document.getElementById('kd2-gastos').textContent = '- ' + fmt(d.gastos_mes);
+  document.getElementById('kd2-ganancia').textContent = fmt(d.ventas_mes.ganancia_estimada);
+
+  // Últimas ventas
+  const tbody = document.getElementById('tb-ultventas');
+  tbody.innerHTML = d.ultimas_ventas.length ? d.ultimas_ventas.map(v => `
+    <tr>
+      <td class="mono">${v.fecha}</td>
+      <td>${v.nombre || v.sku}</td>
+      <td class="num">${v.cantidad}</td>
+      <td class="num">${fmt(v.precio_unitario * v.cantidad)}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--text3);padding:20px">Sin ventas aún</td></tr>';
+
+  // Gráfico de barras simple
+  const meses6 = d.ventas_por_mes;
+  const maxVal = Math.max(...meses6.map(m => m.ingresos), 1);
+  const chart = document.getElementById('chart-meses');
+  const labels = document.getElementById('chart-labels');
+  chart.innerHTML = meses6.map(m => `
+    <div class="bar green" style="height:${Math.max(4, (m.ingresos/maxVal)*56)}px" title="${m.periodo}: ${fmt(m.ingresos)}"></div>
+  `).join('') || '<div style="color:var(--text3);font-size:12px;padding:10px">Sin datos</div>';
+  labels.innerHTML = meses6.map(m => `
+    <div style="flex:1;text-align:center;font-size:9px;color:var(--text3);font-family:var(--mono)">${m.periodo?.slice(5)}</div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════
+// INVENTARIO
+// ═══════════════════════════════════════════════
+async function cargarInventario() {
+  const r = await api('GET', '/api/productos');
+  if (!r.ok) return;
+  productosCache = r.data;
+  renderInventario(productosCache);
+
+  // Poblar filtro categorías
+  const cats = [...new Set(r.data.map(p => p.categoria).filter(Boolean))];
+  const sel = document.getElementById('inv-cat');
+  sel.innerHTML = '<option value="">Todas las categorías</option>' + cats.map(c => `<option>${c}</option>`).join('');
+
+  // Poblar selects de ventas/movimientos
+  poblarSKUs(r.data);
+}
+
+function renderInventario(prods) {
+  const iva = 0.19;
+  const tbody = document.getElementById('tb-inventario');
+  document.getElementById('inv-count').textContent = prods.length + ' productos';
+
+  if (!prods.length) {
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text3);padding:20px">Sin productos. Agrega el primero.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = prods.map(p => {
+    const costoNeto = Math.round(p.costo_proveedor / (1 + iva));
+    const comision = Math.round(p.precio_venta * p.comision_pct);
+    const ivaDebito = Math.round(p.precio_venta / (1 + iva) * iva);
+    const ganancia = p.precio_venta - p.costo_fijo_ml - comision - ivaDebito - costoNeto;
+    const margen = p.precio_venta > 0 ? ganancia / p.precio_venta : 0;
+
+    const stock = p.stock_actual ?? p.stock_base;
+    let stockClass = 'stock-ok', stockBadge = 'badge-green';
+    if (stock <= 0) { stockClass = 'stock-empty'; stockBadge = 'badge-red'; }
+    else if (stock <= (p.stock_minimo || 5)) { stockClass = 'stock-low'; stockBadge = 'badge-yellow'; }
+
+    return `
+      <tr>
+        <td class="mono">${p.sku || '—'}</td>
+        <td><strong>${p.nombre}</strong></td>
+        <td><span class="badge badge-gray">${p.categoria || '—'}</span></td>
+        <td>${p.proveedor || '—'}</td>
+        <td class="num">${fmt(p.costo_proveedor)}</td>
+        <td class="num">${fmt(p.precio_venta)}</td>
+        <td class="num">${fmt(comision)}</td>
+        <td class="num ${margen > 0.2 ? 'stock-ok' : margen > 0.1 ? 'stock-low' : 'stock-empty'}">${pct(margen)}</td>
+        <td class="num"><span class="badge ${stockBadge}">${fmtN(stock)}</span></td>
+        <td>${stock <= 0 ? '<span class="badge badge-red">Sin stock</span>' : stock <= (p.stock_minimo||5) ? '<span class="badge badge-yellow">Stock bajo</span>' : '<span class="badge badge-green">OK</span>'}</td>
+        <td>
+          <button class="btn btn-ghost btn-sm" onclick="editarProducto(${p.id})">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="eliminarProducto(${p.id})">🗑</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function filtrarInventario(val) {
+  const txt = (document.getElementById('inv-search').value || '').toLowerCase();
+  const cat = document.getElementById('inv-cat').value;
+  const filtrado = productosCache.filter(p =>
+    (!txt || p.nombre?.toLowerCase().includes(txt) || p.sku?.toLowerCase().includes(txt)) &&
+    (!cat || p.categoria === cat)
+  );
+  renderInventario(filtrado);
+}
+
+function abrirModalProducto(id) {
+  document.getElementById('prod-id').value = '';
+  document.getElementById('modal-prod-title').textContent = 'Nuevo producto';
+  ['prod-sku','prod-nombre','prod-categoria','prod-proveedor'].forEach(id => document.getElementById(id).value = '');
+  ['prod-costo','prod-precio'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('prod-stock').value = 0;
+  document.getElementById('prod-stockmin').value = 5;
+  abrirModal('modal-producto');
+}
+
+function editarProducto(id) {
+  const p = productosCache.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('prod-id').value = p.id;
+  document.getElementById('modal-prod-title').textContent = 'Editar producto';
+  document.getElementById('prod-sku').value = p.sku || '';
+  document.getElementById('prod-nombre').value = p.nombre;
+  document.getElementById('prod-categoria').value = p.categoria || '';
+  document.getElementById('prod-proveedor').value = p.proveedor || '';
+  document.getElementById('prod-costo').value = p.costo_proveedor;
+  document.getElementById('prod-precio').value = p.precio_venta;
+  document.getElementById('prod-tipopub').value = p.tipo_publicacion || 'CLASICA';
+  document.getElementById('prod-comision').value = p.comision_pct;
+  document.getElementById('prod-costofijo').value = p.costo_fijo_ml;
+  document.getElementById('prod-stock').value = p.stock_base;
+  document.getElementById('prod-stockmin').value = p.stock_minimo;
+  abrirModal('modal-producto');
+}
+
+async function guardarProducto() {
+  const id = document.getElementById('prod-id').value;
+  const data = {
+    sku: document.getElementById('prod-sku').value,
+    nombre: document.getElementById('prod-nombre').value,
+    categoria: document.getElementById('prod-categoria').value,
+    proveedor: document.getElementById('prod-proveedor').value,
+    costo_proveedor: document.getElementById('prod-costo').value,
+    precio_venta: document.getElementById('prod-precio').value,
+    tipo_publicacion: document.getElementById('prod-tipopub').value,
+    comision_pct: document.getElementById('prod-comision').value,
+    costo_fijo_ml: document.getElementById('prod-costofijo').value,
+    stock_base: document.getElementById('prod-stock').value,
+    stock_minimo: document.getElementById('prod-stockmin').value,
+  };
+  const r = id ? await api('PUT', `/api/productos/${id}`, data) : await api('POST', '/api/productos', data);
+  if (r.ok) { toast('Producto guardado correctamente', 'success'); cerrarModal('modal-producto'); cargarInventario(); }
+  else toast(r.error, 'error');
+}
+
+async function eliminarProducto(id) {
+  if (!confirm('¿Eliminar este producto?')) return;
+  const r = await api('DELETE', `/api/productos/${id}`);
+  if (r.ok) { toast('Producto eliminado', 'success'); cargarInventario(); }
+  else toast(r.error, 'error');
+}
+
+// ═══════════════════════════════════════════════
+// VENTAS
+// ═══════════════════════════════════════════════
+async function cargarVentas() {
+  const mes = document.getElementById('v-mes').value;
+  const anio = document.getElementById('v-anio').value;
+  const r = await api('GET', `/api/ventas?mes=${mes}&anio=${anio}`);
+  if (!r.ok) return;
+
+  const total = { num: 0, ing: 0, com: 0, gan: 0 };
+  const tbody = document.getElementById('tb-ventas');
+
+  if (!r.data.length) {
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:20px">Sin ventas en este período</td></tr>';
+  } else {
+    r.data.forEach(v => { total.num++; total.ing += v.subtotal||0; total.com += v.comision_total||0; total.gan += v.ganancia_neta||0; });
+    tbody.innerHTML = r.data.map(v => `
+      <tr>
+        <td class="mono">${v.fecha}</td>
+        <td class="mono">${v.sku}</td>
+        <td>${v.nombre}</td>
+        <td class="num">${v.cantidad}</td>
+        <td class="num">${fmt(v.precio_unitario)}</td>
+        <td class="num">${fmt(v.subtotal)}</td>
+        <td class="num" style="color:var(--red)">${fmt(v.comision_total)}</td>
+        <td class="num" style="color:var(--red)">${fmt(v.iva_debito)}</td>
+        <td class="num" style="color:var(--red)">${fmt(v.costo_producto)}</td>
+        <td class="num" style="color:${(v.ganancia_neta||0)>=0?'var(--green)':'var(--red)'}">${fmt(v.ganancia_neta)}</td>
+        <td class="num">${pct(v.margen)}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="eliminarVenta(${v.id})">🗑</button></td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById('kv-num').textContent = total.num;
+  document.getElementById('kv-ing').textContent = fmt(total.ing);
+  document.getElementById('kv-com').textContent = fmt(total.com);
+  document.getElementById('kv-gan').textContent = fmt(total.gan);
+}
+
+function abrirModalVenta() {
+  document.getElementById('vta-fecha').value = today();
+  abrirModal('modal-venta');
+}
+
+function autoFillVenta() {
+  const sku = document.getElementById('vta-sku').value;
+  const p = productosCache.find(x => x.sku === sku);
+  if (p) {
+    document.getElementById('vta-precio').value = p.precio_venta;
+    document.getElementById('vta-comision').value = p.comision_pct;
+    document.getElementById('vta-costofijo').value = p.costo_fijo_ml;
+  }
+}
+
+async function guardarVenta() {
+  const data = {
+    fecha: document.getElementById('vta-fecha').value,
+    sku: document.getElementById('vta-sku').value,
+    cantidad: document.getElementById('vta-cant').value,
+    precio_unitario: document.getElementById('vta-precio').value,
+    comision_pct: document.getElementById('vta-comision').value,
+    costo_fijo_ml: document.getElementById('vta-costofijo').value,
+    costo_envio: document.getElementById('vta-envio').value,
+  };
+  const r = await api('POST', '/api/ventas', data);
+  if (r.ok) { toast('Venta registrada', 'success'); cerrarModal('modal-venta'); cargarVentas(); }
+  else toast(r.error, 'error');
+}
+
+async function eliminarVenta(id) {
+  if (!confirm('¿Eliminar esta venta?')) return;
+  const r = await api('DELETE', `/api/ventas/${id}`);
+  if (r.ok) { toast('Venta eliminada', 'success'); cargarVentas(); }
+  else toast(r.error, 'error');
+}
+
+// ═══════════════════════════════════════════════
+// MOVIMIENTOS
+// ═══════════════════════════════════════════════
+async function cargarMovimientos() {
+  const r = await api('GET', '/api/movimientos');
+  if (!r.ok) return;
+  const tbody = document.getElementById('tb-movimientos');
+  const colores = { Entrada: 'badge-green', Salida: 'badge-red', Ajuste: 'badge-blue', 'Devolución': 'badge-accent' };
+  tbody.innerHTML = r.data.length ? r.data.map(m => `
+    <tr>
+      <td class="mono">${m.fecha}</td>
+      <td class="mono">${m.sku}</td>
+      <td>${m.nombre}</td>
+      <td><span class="badge ${colores[m.tipo]||'badge-gray'}">${m.tipo}</span></td>
+      <td class="num">${m.tipo==='Salida'||m.tipo==='Ajuste'?'- ':'+'}${m.cantidad}</td>
+      <td>${m.notas||'—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="eliminarMovimiento(${m.id})">🗑</button></td>
+    </tr>
+  `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:20px">Sin movimientos</td></tr>';
+}
+
+function abrirModalMovimiento() {
+  document.getElementById('mov-fecha').value = today();
+  abrirModal('modal-movimiento');
+}
+
+async function guardarMovimiento() {
+  const data = {
+    fecha: document.getElementById('mov-fecha').value,
+    sku: document.getElementById('mov-sku').value,
+    tipo: document.getElementById('mov-tipo').value,
+    cantidad: document.getElementById('mov-cant').value,
+    notas: document.getElementById('mov-notas').value,
+  };
+  const r = await api('POST', '/api/movimientos', data);
+  if (r.ok) { toast('Movimiento registrado', 'success'); cerrarModal('modal-movimiento'); cargarMovimientos(); }
+  else toast(r.error, 'error');
+}
+
+async function eliminarMovimiento(id) {
+  if (!confirm('¿Eliminar este movimiento?')) return;
+  const r = await api('DELETE', `/api/movimientos/${id}`);
+  if (r.ok) { toast('Eliminado', 'success'); cargarMovimientos(); }
+}
+
+// ═══════════════════════════════════════════════
+// GASTOS OPERACIONALES
+// ═══════════════════════════════════════════════
+const GASTOS_FIJOS = [
+  'Arriendo/Bodega','Luz','Internet','Agua','Teléfono',
+  'Software/Suscripciones','Contador','Seguro','Otros gastos fijos'
+];
+const GASTOS_VARIABLES = [
+  'Material de empaque','Etiquetas/Impresiones','Transporte/Combustible','Sueldos/Ayudantes','Publicidad','Otros variables'
+];
+
+async function cargarGastos() {
+  const mes = document.getElementById('g-mes').value;
+  const anio = document.getElementById('g-anio').value;
+  const r = await api('GET', `/api/gastos?mes=${mes}&anio=${anio}`);
+
+  const getVal = (cat) => (r.data?.find(g => g.categoria === cat)?.monto || 0);
+
+  const renderForm = (cats, tipo) => cats.map(cat => `
+    <div class="form-group" style="flex-direction:row;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+      <label style="text-transform:none;font-size:13px;color:var(--text);letter-spacing:0;">${cat}</label>
+      <input class="form-control" type="number" value="${getVal(cat)}" data-cat="${cat}" data-tipo="${tipo}" style="width:140px;text-align:right;" placeholder="0">
+    </div>
+  `).join('');
+
+  document.getElementById('gastos-fijos-form').innerHTML = renderForm(GASTOS_FIJOS, 'FIJO');
+  document.getElementById('gastos-variables-form').innerHTML = renderForm(GASTOS_VARIABLES, 'VARIABLE');
+
+  actualizarTotalesGastos();
+  document.querySelectorAll('[data-cat]').forEach(inp => inp.addEventListener('input', actualizarTotalesGastos));
+}
+
+function actualizarTotalesGastos() {
+  const fijos = Array.from(document.querySelectorAll('[data-tipo="FIJO"]')).reduce((s, i) => s + (parseFloat(i.value)||0), 0);
+  const vars = Array.from(document.querySelectorAll('[data-tipo="VARIABLE"]')).reduce((s, i) => s + (parseFloat(i.value)||0), 0);
+  document.getElementById('total-gastos-fijos').textContent = fmt(fijos);
+  document.getElementById('total-gastos-var').textContent = fmt(vars);
+  document.getElementById('total-gastos').textContent = fmt(fijos + vars);
+}
+
+async function guardarGastoForm() {
+  const mes = document.getElementById('g-mes').value;
+  const anio = document.getElementById('g-anio').value;
+  const inputs = document.querySelectorAll('[data-cat]');
+  const promesas = Array.from(inputs).map(inp =>
+    api('POST', '/api/gastos', { mes, anio, categoria: inp.dataset.cat, monto: parseFloat(inp.value)||0, tipo: inp.dataset.tipo })
+  );
+  await Promise.all(promesas);
+  toast('Gastos guardados correctamente', 'success');
+}
+
+// ═══════════════════════════════════════════════
+// CONTROL IVA
+// ═══════════════════════════════════════════════
+async function cargarIVA() {
+  const anio = document.getElementById('iva-anio').value;
+  const r = await api('GET', `/api/iva?anio=${anio}`);
+  if (!r.ok) return;
+
+  let totalVentas=0, totalDebito=0, totalCredito=0, totalPagar=0, totalGanancia=0;
+  const tbody = document.getElementById('tb-iva');
+
+  tbody.innerHTML = r.data.map(m => {
+    totalVentas += m.ventas; totalDebito += m.iva_debito; totalCredito += m.iva_credito;
+    totalPagar += m.iva_pagar; totalGanancia += m.ganancia_real;
+    return `
+      <tr>
+        <td>${m.mes}</td>
+        <td class="num">${fmt(m.ventas)}</td>
+        <td class="num" style="color:var(--red)">${fmt(m.iva_debito)}</td>
+        <td class="num" style="color:var(--green)">${fmt(m.iva_credito)}</td>
+        <td class="num"><strong style="color:${m.iva_pagar>0?'var(--red)':'var(--green)'}">${fmt(m.iva_pagar)}</strong></td>
+        <td class="num" style="color:var(--green)">${fmt(m.ganancia_real)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.innerHTML += `
+    <tr style="background:var(--bg3);font-weight:700;">
+      <td>TOTAL</td>
+      <td class="num">${fmt(totalVentas)}</td>
+      <td class="num" style="color:var(--red)">${fmt(totalDebito)}</td>
+      <td class="num" style="color:var(--green)">${fmt(totalCredito)}</td>
+      <td class="num" style="color:var(--red)">${fmt(totalPagar)}</td>
+      <td class="num" style="color:var(--green)">${fmt(totalGanancia)}</td>
+    </tr>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// PROYECCIÓN
+// ═══════════════════════════════════════════════
+async function cargarProyeccion() {
+  const r = await api('GET', '/api/proyeccion');
+  if (!r.ok) return;
+
+  document.getElementById('pp-sinstk').textContent = r.resumen.sin_stock;
+  document.getElementById('pp-urgente').textContent = r.resumen.urgentes;
+  document.getElementById('pp-reponer').textContent = r.resumen.reponer;
+  document.getElementById('pp-ok').textContent = r.resumen.ok;
+  document.getElementById('pp-inv').textContent = fmt(r.resumen.inversion_total);
+
+  const estadoBadge = e => {
+    if (e.includes('SIN STOCK')) return 'badge-red';
+    if (e.includes('URGENTE')) return 'badge-yellow';
+    if (e.includes('REPONER')) return 'badge-blue';
+    return 'badge-green';
+  };
+
+  const tbody = document.getElementById('tb-proyeccion');
+  tbody.innerHTML = r.data.map(p => `
+    <tr>
+      <td class="mono">${p.sku}</td>
+      <td>${p.nombre}</td>
+      <td>${p.proveedor||'—'}</td>
+      <td class="num">${fmtN(p.stock_actual)}</td>
+      <td class="num">${p.venta_dia}</td>
+      <td class="num">${p.dias_restantes}</td>
+      <td><span class="badge ${estadoBadge(p.estado)}">${p.estado}</span></td>
+      <td class="num"><strong>${fmtN(p.comprar)}</strong></td>
+      <td class="num">${fmt(p.inversion)}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:20px">Sin productos</td></tr>';
+}
+
+// ═══════════════════════════════════════════════
+// CALCULADORA
+// ═══════════════════════════════════════════════
+function calcular() {
+  const iva = 0.19;
+  const costo = parseFloat(document.getElementById('c-costo').value) || 0;
+  const precio = parseFloat(document.getElementById('c-precio').value) || 0;
+  const comisionPct = parseFloat(document.getElementById('c-comision').value) || 0.14;
+  const costoFijo = parseFloat(document.getElementById('c-costofijo').value) || 700;
+  const envio = parseFloat(document.getElementById('c-envio').value) || 0;
+
+  const costoNeto = Math.round(costo / (1 + iva));
+  const ivaCredito = costo - costoNeto;
+  const ingresoNeto = Math.round(precio / (1 + iva));
+  const ivaDebito = precio - ingresoNeto;
+  const comision = Math.round(precio * comisionPct);
+  const ganancia = ingresoNeto - comision - costoFijo - envio - costoNeto + ivaCredito;
+  const margen = precio > 0 ? ganancia / precio : 0;
+
+  document.getElementById('cr-costoNeto').textContent = fmt(costoNeto);
+  document.getElementById('cr-ivaCredito').textContent = fmt(ivaCredito);
+  document.getElementById('cr-ingresoNeto').textContent = fmt(ingresoNeto);
+  document.getElementById('cr-ivaDebito').textContent = fmt(ivaDebito);
+  document.getElementById('cr-comision').textContent = fmt(comision);
+  document.getElementById('cr-costoFijo').textContent = fmt(costoFijo);
+  document.getElementById('cr-envio').textContent = fmt(envio);
+  document.getElementById('cr-costoProducto').textContent = fmt(costoNeto);
+  document.getElementById('cr-ganancia').textContent = fmt(ganancia);
+  document.getElementById('cr-margen').textContent = pct(margen);
+
+  calcularPrecioSugerido();
+}
+
+function calcularPrecioSugerido() {
+  const iva = 0.19;
+  const costo = parseFloat(document.getElementById('c-costo').value) || 0;
+  const costoFijo = parseFloat(document.getElementById('c-costofijo').value) || 700;
+  const envio = parseFloat(document.getElementById('c-envio').value) || 0;
+  const comisionPct = parseFloat(document.getElementById('c-comision').value) || 0.14;
+  const margenObj = (parseFloat(document.getElementById('c-margenObj').value) || 30) / 100;
+
+  const costoNeto = costo / (1 + iva);
+  // Precio_venta / (1+iva) - precio_venta*comision - costoFijo - envio - costoNeto + (costo - costoNeto) = margenObj * precio_venta
+  // Simplificando: precio_venta * (1/(1+iva) - comision - margenObj) = costoFijo + envio + costoNeto*2 - costo
+  const factor = 1/(1+iva) - comisionPct - margenObj;
+  const numerador = costoFijo + envio + costoNeto;
+  const precioSug = factor > 0 ? Math.ceil(numerador / factor) : 0;
+  document.getElementById('cr-precioSug').textContent = fmt(precioSug);
+}
+
+// ═══════════════════════════════════════════════
+// CONFIGURACIÓN
+// ═══════════════════════════════════════════════
+async function cargarConfig() {
+  const r = await api('GET', '/api/config');
+  if (!r.ok) return;
+  const d = r.data;
+  document.getElementById('cfg-iva').value = d.iva_pct || 0.19;
+  document.getElementById('cfg-ml1').value = d.costo_ml_hasta_9990 || 700;
+  document.getElementById('cfg-ml2').value = d.costo_ml_hasta_19990 || 1000;
+  document.getElementById('cfg-ml3').value = d.costo_ml_sobre_19990 || 0;
+  document.getElementById('cfg-diasobj').value = d.dias_stock_objetivo || 60;
+  document.getElementById('cfg-diasalerta').value = d.dias_alerta || 15;
+  document.getElementById('cfg-periodo').value = d.periodo_analisis || 30;
+}
+
+async function guardarConfig() {
+  const data = {
+    iva_pct: document.getElementById('cfg-iva').value,
+    costo_ml_hasta_9990: document.getElementById('cfg-ml1').value,
+    costo_ml_hasta_19990: document.getElementById('cfg-ml2').value,
+    costo_ml_sobre_19990: document.getElementById('cfg-ml3').value,
+    dias_stock_objetivo: document.getElementById('cfg-diasobj').value,
+    dias_alerta: document.getElementById('cfg-diasalerta').value,
+    periodo_analisis: document.getElementById('cfg-periodo').value,
+  };
+  const r = await api('POST', '/api/config', data);
+  if (r.ok) toast('Configuración guardada', 'success');
+  else toast(r.error, 'error');
+}
+
+// ═══════════════════════════════════════════════
+// UTILIDADES GLOBALES
+// ═══════════════════════════════════════════════
+function poblarSKUs(prods) {
+  const opts = prods.map(p => `<option value="${p.sku}">${p.sku} — ${p.nombre}</option>`).join('');
+  document.getElementById('vta-sku').innerHTML = '<option value="">Seleccionar...</option>' + opts;
+  document.getElementById('mov-sku').innerHTML = '<option value="">Seleccionar...</option>' + opts;
+}
+
+// Inicializar fecha del topbar
+function initTopbar() {
+  const d = new Date();
+  document.getElementById('topbar-date').textContent = d.toLocaleDateString('es-CL', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+}
+
+// Setear mes/año actual en filtros de ventas
+function initFiltros() {
+  document.getElementById('v-mes').value = mesNow();
+  document.getElementById('v-anio').value = anioNow();
+  document.getElementById('g-mes').value = mesNow();
+  document.getElementById('g-anio').value = anioNow();
+  document.getElementById('iva-anio').value = anioNow();
+}
+
+// INIT
+initTopbar();
+initFiltros();
+cargarDashboard();
+// Precargar inventario para los selects de ventas/movimientos
+api('GET', '/api/productos').then(r => { if (r.ok) { productosCache = r.data; poblarSKUs(r.data); } });
+</script>
+</body>
+</html>
